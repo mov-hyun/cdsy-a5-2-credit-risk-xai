@@ -1,0 +1,20 @@
+{
+  "test_size": 2000,
+  "threshold": 0.5,
+  "base_value": 0.49907713747230487,
+  "declined": 325,
+  "max_additivity_error": 9.700573677662305e-15,
+  "importance": {
+    "annual_income": 0.24381617919747914,
+    "overdue_count_6m": 0.15539279843200945,
+    "debt_ratio": 0.11496851544097211,
+    "spending_score": 0.01884131277134531,
+    "age": 0.01660953862414342,
+    "credit_card_count": 0.00982689802506547
+  },
+  "dependence_features": [
+    "annual_income",
+    "overdue_count_6m",
+    "debt_ratio"
+  ]
+}

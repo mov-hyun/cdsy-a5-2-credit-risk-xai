@@ -16,7 +16,7 @@ from risk_model import FEATURES, RESULTS, SEED, THRESHOLD, fit_forest, load_data
 
 
 def explain_customers(model, customers):
-    """학습 파이프라인과 고객 표를 받아 원본 6열 기준 (고객 수, 6) Explanation을 반환한다."""
+    """원본 여섯 변수의 SHAP 설명과 고객 행 번호별 연체 확률을 반환한다."""
     # 포레스트가 예측할 때 본 값과 같은 입력을 TreeExplainer에 전달한다.
     preprocessor, forest = model.steps[0][1], model.steps[1][1]
     values = preprocessor.transform(customers)
@@ -32,10 +32,12 @@ def explain_customers(model, customers):
         source = "overdue_count_6m" if name.startswith("overdue_band_") else name
         grouped[:, FEATURES.index(source)] += explanation.values[:, i]
     # 원본 변수별로 묶은 뒤에도 기준값과 기여도의 합이 각 고객의 실제 모델 출력과 일치해야 한다.
+    probabilities = pd.Series(forest.predict_proba(values)[:, positive], index=customers.index)
     np.testing.assert_allclose(explanation.base_values + grouped.sum(axis=1),
-                               model.predict_proba(customers)[:, positive], atol=1e-9, rtol=0)
-    return shap.Explanation(values=grouped, base_values=explanation.base_values,
-                            data=customers[FEATURES].to_numpy(), feature_names=FEATURES)
+                               probabilities, atol=1e-9, rtol=0)
+    grouped_explanation = shap.Explanation(values=grouped, base_values=explanation.base_values,
+                                           data=customers[FEATURES].to_numpy(), feature_names=FEATURES)
+    return grouped_explanation, probabilities
 
 
 def representatives(members, probabilities):
@@ -58,13 +60,12 @@ def save_figure(path):
 
 
 def save_case_html(cases, out):
-    """선정된 사례의 Waterfall PNG를 하나의 오프라인 HTML에 담는다."""
+    """대표 고객의 Waterfall PNG를 Base64로 포함해 HTML 파일 하나로 열 수 있게 한다."""
     cards = []
     for case in cases.itertuples():
         decision = "승인" if case.decision == "approved" else "거절"
         title = f"C{case.cluster} · 고객 {case.source_row} · {decision} · 연체 확률 {case.probability:.2%}"
         png = out / f"waterfall_c{case.cluster}_{case.decision}.png"
-        # 그림 파일을 HTML 안에 넣어 다운로드한 파일 하나로 모든 사례를 펼쳐볼 수 있게 한다.
         encoded = base64.b64encode(png.read_bytes()).decode("ascii")
         cards.append(f'<details><summary>{title}</summary>'
                      f'<img alt="{title}의 변수별 기여도" src="data:image/png;base64,{encoded}"></details>')
@@ -88,9 +89,8 @@ def run_shap(data, output=RESULTS):
         raise FileNotFoundError("먼저 python analysis_clustering.py 를 실행하세요.")
     members = pd.read_csv(members_path, index_col="source_row")
     model, test = fit_forest(data)
-    explanation = explain_customers(model, test)
+    explanation, probabilities = explain_customers(model, test)
     contributions = pd.DataFrame(explanation.values, index=test.index, columns=FEATURES)
-    probabilities = pd.Series(model.predict_proba(test)[:, 1], index=test.index)
     cases = representatives(members, probabilities)
     # 고객마다 기여 방향이 달라도 중요도가 상쇄되지 않도록 절댓값을 먼저 구한 뒤 평균을 낸다.
     importance = contributions.abs().mean().sort_values(ascending=False)

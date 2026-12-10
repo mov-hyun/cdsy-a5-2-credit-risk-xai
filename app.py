@@ -48,8 +48,8 @@ def main():
         )
     # 편집한 여섯 값을 학습 때와 같은 열 순서로 묶고, 이 한 고객에 대해 확률과 SHAP을 다시 계산한다.
     customer = pd.DataFrame([fields], columns=FEATURES)
-    explanation = explain_customers(model, customer)
-    probability = model.predict_proba(customer)[0, 1]
+    explanation, probabilities = explain_customers(model, customer)
+    probability = probabilities.iloc[0]
     left, right = st.columns(2)
     left.metric("모델의 연체 확률", f"{probability:.2%}")
     right.metric("과제 기준 판정", "거절" if probability >= THRESHOLD else "승인")

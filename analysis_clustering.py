@@ -27,7 +27,6 @@ def fit_kmeans(x, k):
 
 def compare_algorithms(sample, k):
     """같은 표준화 표본에서 두 군집화 방법의 실루엣, 인원, ARI를 반환한다."""
-    # 두 알고리즘 모두 같은 표준화 좌표의 같은 행으로 다시 적합한다.
     km = fit_kmeans(sample, k).labels_
     ward = AgglomerativeClustering(n_clusters=k, linkage="ward").fit_predict(sample)
     # 실루엣은 군집의 분리 정도를, ARI는 군집 번호가 달라도 같은 고객끼리 묶였는지를 평가한다.

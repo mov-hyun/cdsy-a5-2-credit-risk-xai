@@ -21,6 +21,7 @@ from risk_model import FEATURES, RESULTS, SEED, load_data
 
 def fit_kmeans(x, k):
     """고객×변수 행렬에 중심 k개를 적합한 KMeans 객체를 반환한다."""
+    # 초기 중심을 달리해 20번 적합하고 군집 내 제곱거리 합(관성)이 가장 작은 결과를 쓴다.
     return KMeans(n_clusters=k, random_state=SEED, n_init=20).fit(x)
 
 
@@ -29,6 +30,7 @@ def compare_algorithms(sample, k):
     # 두 알고리즘 모두 같은 표준화 좌표의 같은 행으로 다시 적합한다.
     km = fit_kmeans(sample, k).labels_
     ward = AgglomerativeClustering(n_clusters=k, linkage="ward").fit_predict(sample)
+    # 실루엣은 군집의 분리 정도를, ARI는 군집 번호가 달라도 같은 고객끼리 묶였는지를 평가한다.
     return {
         "sample_size": len(sample),
         "kmeans_silhouette": silhouette_score(sample, km),
@@ -59,10 +61,12 @@ def draw_central_ellipse(ax, points, color):
     if len(points) < 3:
         return
     center = points.mean(axis=0)
+    # 공분산의 고유벡터는 타원의 방향을, 고유값은 그 방향으로 점들이 퍼진 정도를 나타낸다.
     eigenvalues, axes = np.linalg.eigh(np.cov(points.T))
     if eigenvalues[0] <= 0:
         return
     offsets = (points - center) @ axes
+    # 방향별 분산을 반영한 거리의 중앙값을 경계로 삼아, 관측점의 약 절반을 타원 안에 담는다.
     radius = np.sqrt(np.median((offsets ** 2 / eigenvalues).sum(axis=1)))
     height, width = 2 * radius * np.sqrt(eigenvalues)
     angle = np.degrees(np.arctan2(axes[1, 1], axes[0, 1]))
@@ -71,6 +75,7 @@ def draw_central_ellipse(ax, points, color):
 
 
 def plot_clusters(scores, k, coordinates, labels, variance, out):
+    # 같은 후보 K에서 관성이 얼마나 줄었는지와 실루엣이 어디서 가장 높은지를 나란히 보여준다.
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.7), layout="constrained")
     for ax, metric, title in zip(axes, ["inertia", "silhouette"], ["Within-cluster inertia", "Mean silhouette"]):
         ax.plot(scores.k, scores[metric], "o-", color="#216e73")
@@ -80,6 +85,7 @@ def plot_clusters(scores, k, coordinates, labels, variance, out):
     fig.savefig(out / "k_selection.png", dpi=150)
     plt.close(fig)
 
+    # 색은 여섯 변수로 정한 군집이고 점의 위치는 두 주성분에 투영한 좌표다.
     fig, ax = plt.subplots(figsize=(8, 5), layout="constrained")
     for i in range(k):
         points = coordinates[labels == i]
@@ -100,6 +106,7 @@ def run_clustering(data, output=RESULTS):
     raw = data[FEATURES]
     # 거리 계산 전 여섯 열을 같은 척도에 놓는다. 두 정답 열은 이 경로에 들어오지 않는다.
     x = StandardScaler().fit_transform(raw)
+    # 군집 중심은 전체 고객으로 구한다. 거리 비교가 많은 실루엣 계산에는 모든 K에서 같은 고객을 쓴다.
     sample_ids = np.random.default_rng(SEED).choice(len(x), min(2500, len(x)), replace=False)
     sample = x[sample_ids]
     rows = []
@@ -110,16 +117,19 @@ def run_clustering(data, output=RESULTS):
             models.append(model)
             rows.append((k, model.inertia_, silhouette_score(sample, model.labels_[sample_ids])))
         scores = pd.DataFrame(rows, columns=["k", "inertia", "silhouette"])
+        # 실루엣이 가장 높은 K를 고정한 뒤, 알고리즘과 스케일링을 각각 바꿔 영향을 비교한다.
         best = models[scores.silhouette.idxmax()]
         comparison = compare_algorithms(sample, best.n_clusters)
         scaling = compare_scaling(raw, best)
     # C1부터 최근 연체 횟수가 적은 중심 순으로 번호를 붙인다.
     center_order = np.argsort(best.cluster_centers_[:, FEATURES.index("overdue_count_6m")])
     labels = np.argsort(center_order)[best.labels_]
+    # 원본 행 번호와 중심까지의 거리는 SHAP 분석에서 군집별 대표 고객을 찾을 때 다시 쓴다.
     members = pd.DataFrame({
         "cluster": labels + 1,
         "distance": np.linalg.norm(x - best.cluster_centers_[best.labels_], axis=1),
     }, index=raw.index)
+    # 소득은 만원, 연체는 횟수로 읽을 수 있도록 군집 평균은 원본 값에서 계산한다.
     groups = raw.groupby(members.cluster)
     profile = groups.mean()
     profile.insert(0, "customers", groups.size())
@@ -134,6 +144,7 @@ def run_clustering(data, output=RESULTS):
                   dict(zip(FEATURES, axis)) for axis in pca.components_
               ]}
     output.mkdir(parents=True, exist_ok=True)
+    # 표와 그림을 임시 폴더에 모두 만든 뒤 결과 폴더로 옮긴다.
     with TemporaryDirectory(dir=output) as tmp:
         out = Path(tmp)
         scores.to_csv(out / "k_selection.csv", index=False)

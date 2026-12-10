@@ -34,6 +34,7 @@ class ClusteringTests(unittest.TestCase):
             self.assertEqual(sum(p["customers"] for p in first["scaling"]["raw_profiles"]), len(data))
             axes = pd.DataFrame(first["pca_coefficients"])[FEATURES].to_numpy()
             np.testing.assert_allclose(axes @ axes.T, np.eye(2), atol=1e-12)
+            # 입력 여섯 열은 그대로 두고 정답만 바꿔서, 군집 배정과 중심까지의 거리에 정답이 쓰이지 않았는지 확인한다.
             run_clustering(data.assign(credit_score=0, is_overdue=1), out)
             pd.testing.assert_frame_equal(members, pd.read_csv(out / "members.csv", index_col="source_row"))
             self.assertEqual(json.loads((out / "clustering.json").read_text())["k"], first["k"])

@@ -14,6 +14,7 @@ class UpstreamModelTests(unittest.TestCase):
         cls.model, cls.test = fit_forest(cls.data)
 
     def test_original_csv_and_six_features(self):
+        # 파일 해시로 A5-1 원본과 일치하는지 확인하고, 시험 고객의 입력에 두 정답 열이 섞이지 않았는지 검사한다.
         digest = hashlib.sha256(DATA_PATH.read_bytes()).hexdigest()
         self.assertEqual(digest, "4ddf83dd154ee23bb2374a2bbc1aa56d537ef7ad5114c2f162078756542fe1a2")
         self.assertEqual(self.data.shape, (10000, 8))
@@ -21,6 +22,7 @@ class UpstreamModelTests(unittest.TestCase):
         self.assertEqual(list(self.test.columns), FEATURES)
 
     def test_forest_reproduces_mission_23(self):
+        # 혼동 행렬과 AUC는 전체 시험 표본을, 첫 고객의 행 번호와 확률은 개별 예측의 재현 여부를 확인한다.
         scores = self.model.predict_proba(self.test)[:, 1]
         y = self.data.loc[self.test.index, "is_overdue"]
         self.assertEqual(len(y), 2000)

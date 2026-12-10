@@ -1,5 +1,6 @@
 """랜덤 포레스트의 연체 판정을 설명하고 군집별 대표 사례를 시각화한다."""
 
+import base64
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,7 +16,7 @@ from risk_model import FEATURES, RESULTS, SEED, THRESHOLD, fit_forest, load_data
 
 
 def explain_customers(model, customers):
-    """양성 클래스의 TreeSHAP 값을 원본 여섯 입력 기준으로 합산한다."""
+    """학습 파이프라인과 고객 표를 받아 원본 6열 기준 (고객 수, 6) Explanation을 반환한다."""
     preprocessor, forest = model.steps[0][1], model.steps[1][1]
     values = preprocessor.transform(customers)
     explainer = shap.TreeExplainer(forest, feature_perturbation="tree_path_dependent")
@@ -35,7 +36,7 @@ def explain_customers(model, customers):
 
 
 def representatives(members, probabilities):
-    """군집·예측 판정별로 표준화 공간의 중심과 가장 가까운 시험 고객을 고른다."""
+    """행 번호로 정렬 가능한 소속 표와 확률 Series에서 군집·판정당 대표 고객 한 행을 반환한다."""
     choices = members.loc[probabilities.index].copy()
     choices["probability"] = probabilities
     choices["decision"] = np.where(probabilities >= THRESHOLD, "declined", "approved")
@@ -50,7 +51,31 @@ def save_figure(path):
     plt.close(fig)
 
 
+def save_case_html(cases, out):
+    """선정된 사례의 Waterfall PNG를 하나의 오프라인 HTML에 담는다."""
+    cards = []
+    for case in cases.itertuples():
+        decision = "승인" if case.decision == "approved" else "거절"
+        title = f"C{case.cluster} · 고객 {case.source_row} · {decision} · 연체 확률 {case.probability:.2%}"
+        png = out / f"waterfall_c{case.cluster}_{case.decision}.png"
+        encoded = base64.b64encode(png.read_bytes()).decode("ascii")
+        cards.append(f'<details><summary>{title}</summary>'
+                     f'<img alt="{title}의 변수별 기여도" src="data:image/png;base64,{encoded}"></details>')
+    document = """<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>고객별 연체 예측 근거</title>
+<style>
+body{font:1rem/1.6 system-ui,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;color:#172a38}
+summary{cursor:pointer;font-weight:600;padding:.75rem 0}details{border-bottom:1px solid #ccd6dc}
+img{max-width:100%;height:auto}
+</style><main><h1>고객별 연체 예측 근거</h1>
+<p>고객을 선택해 판정 근거를 펼쳐 보세요. 빨간 막대는 연체 예측을 높인 변수, 파란 막대는 낮춘 변수입니다.
+막대의 0.10은 연체 예측 확률의 10%p에 해당합니다.</p>"""
+    (out / "shap_cases.html").write_text(document + "\n".join(cards) + "</main></html>\n", encoding="utf-8")
+
+
 def run_shap(data, output=RESULTS):
+    """원본 고객 표와 군집 산출물로 시험 고객을 설명하고 그림·표를 저장한 뒤 요약 사전을 반환한다."""
     members_path = output / "members.csv"
     if not members_path.is_file():
         raise FileNotFoundError("먼저 python analysis_clustering.py 를 실행하세요.")
@@ -88,6 +113,7 @@ def run_shap(data, output=RESULTS):
             shap.plots.waterfall(explanation[pos], show=False)
             plt.title(f"C{case.cluster}  |  row {case.source_row}  |  {case.decision.title()}", pad=24)
             save_figure(out / f"waterfall_c{case.cluster}_{case.decision}.png")
+        save_case_html(cases, out)
 
         details = pd.DataFrame({"cluster": members.loc[test.index, "cluster"],
                                 "probability": probabilities, "base_value": base})

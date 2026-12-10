@@ -1,0 +1,22 @@
+{
+  "k": 2,
+  "silhouette_sample_size": 2500,
+  "explained_variance": [
+    0.17474758128332882,
+    0.17132829253633686
+  ],
+  "comparison": {
+    "sample_size": 2500,
+    "kmeans_silhouette": 0.1347222780392204,
+    "ward_silhouette": 0.1428040153081495,
+    "adjusted_rand_index": 0.0008120715325055774,
+    "kmeans_sizes": [
+      1223,
+      1277
+    ],
+    "ward_sizes": [
+      449,
+      2051
+    ]
+  }
+}

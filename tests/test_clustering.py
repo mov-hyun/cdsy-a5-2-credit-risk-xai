@@ -1,0 +1,31 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import pandas as pd
+
+from analysis_clustering import run_clustering
+from risk_model import FEATURES, load_data
+
+
+class ClusteringTests(unittest.TestCase):
+    def test_membership_uses_only_original_features(self):
+        data = load_data().sample(180, random_state=7)
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            first = run_clustering(data, out)
+            members = pd.read_csv(out / "members.csv", index_col="source_row")
+            profile = pd.read_csv(out / "profiles.csv", index_col="cluster")
+            candidates = pd.read_csv(out / "k_selection.csv")
+            self.assertEqual(first["k"], candidates.loc[candidates.silhouette.idxmax(), "k"])
+            self.assertEqual(profile.customers.sum(), len(data))
+            self.assertTrue(members.index.equals(data.index))
+            self.assertTrue((members.distance >= 0).all())
+            np.testing.assert_allclose(profile[FEATURES], data[FEATURES].groupby(members.cluster).mean())
+            self.assertLessEqual(sum(first["explained_variance"]), 1)
+            self.assertEqual(first["comparison"]["sample_size"], len(data))
+            run_clustering(data.assign(credit_score=0, is_overdue=1), out)
+            pd.testing.assert_frame_equal(members, pd.read_csv(out / "members.csv", index_col="source_row"))
+            self.assertEqual(json.loads((out / "clustering.json").read_text())["k"], first["k"])

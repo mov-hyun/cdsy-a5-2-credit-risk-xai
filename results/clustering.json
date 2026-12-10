@@ -18,5 +18,54 @@
       449,
       2051
     ]
-  }
+  },
+  "scaling": {
+    "raw_squared_distance_share": {
+      "age": 5.4963024990415264e-05,
+      "annual_income": 0.9997227955379522,
+      "spending_score": 0.00022031580715140404,
+      "debt_ratio": 2.2147508606145168e-08,
+      "credit_card_count": 1.766642261693952e-06,
+      "overdue_count_6m": 1.3684013573006997e-07
+    },
+    "raw_profiles": [
+      {
+        "customers": 5262,
+        "age": 44.99733941467123,
+        "annual_income": 3548.127708095781,
+        "spending_score": 50.102242493348534,
+        "debt_ratio": 0.5027784112504751,
+        "credit_card_count": 4.994868871151653,
+        "overdue_count_6m": 0.5034207525655644
+      },
+      {
+        "customers": 4738,
+        "age": 44.20177289995779,
+        "annual_income": 6683.318910932883,
+        "spending_score": 49.620937104263405,
+        "debt_ratio": 0.49968130012663564,
+        "credit_card_count": 5.043900379907134,
+        "overdue_count_6m": 0.5088644997889404
+      }
+    ],
+    "adjusted_rand_index": 0.00014034462577365762
+  },
+  "pca_coefficients": [
+    {
+      "age": 0.4256261599061624,
+      "annual_income": -0.07518199676112067,
+      "spending_score": 0.6249084604114294,
+      "debt_ratio": -0.5583115454052042,
+      "credit_card_count": 0.2391042847620212,
+      "overdue_count_6m": 0.2319414036959696
+    },
+    {
+      "age": -0.5012134459739482,
+      "annual_income": 0.6913920899420734,
+      "spending_score": 0.03516234497177725,
+      "debt_ratio": -0.23910245413879863,
+      "credit_card_count": 0.46081832334689593,
+      "overdue_count_6m": -0.0014691252830533593
+    }
+  ]
 }

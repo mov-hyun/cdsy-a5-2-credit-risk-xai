@@ -26,6 +26,14 @@ class ClusteringTests(unittest.TestCase):
             np.testing.assert_allclose(profile[FEATURES], data[FEATURES].groupby(members.cluster).mean())
             self.assertLessEqual(sum(first["explained_variance"]), 1)
             self.assertEqual(first["comparison"]["sample_size"], len(data))
+            # 원단위 제곱거리 기여율을 소표본의 모든 고객 쌍으로 직접 검산한다.
+            raw = data[FEATURES].to_numpy()
+            squared = ((raw[:, None, :] - raw[None, :, :]) ** 2).sum(axis=(0, 1))
+            shares = first["scaling"]["raw_squared_distance_share"]
+            np.testing.assert_allclose([shares[f] for f in FEATURES], squared / squared.sum())
+            self.assertEqual(sum(p["customers"] for p in first["scaling"]["raw_profiles"]), len(data))
+            axes = pd.DataFrame(first["pca_coefficients"])[FEATURES].to_numpy()
+            np.testing.assert_allclose(axes @ axes.T, np.eye(2), atol=1e-12)
             run_clustering(data.assign(credit_score=0, is_overdue=1), out)
             pd.testing.assert_frame_equal(members, pd.read_csv(out / "members.csv", index_col="source_row"))
             self.assertEqual(json.loads((out / "clustering.json").read_text())["k"], first["k"])
